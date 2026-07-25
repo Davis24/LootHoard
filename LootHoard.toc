@@ -1,0 +1,8 @@
+## Interface: 120001
+## Title: LootHoard
+## Notes: Tracks all epic item drops in raids and who receives them.
+## Author: Goose
+## Version: 1.0.0
+## SavedVariables: LootHoardDB
+
+LootHoard.lua
