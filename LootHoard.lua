@@ -51,10 +51,20 @@ local function ColourByClass(name, class)
     return name
 end
 
---- Get the raid/instance name the player is currently in.
+--- Get Instance Difficulty
+local function GetCurrentInstanceDifficulty()
+   local name, instanceType, difficultyID, difficultyName  = GetInstanceInfo()
+   if instanceType == "raid" then
+      return difficultyName
+   end
+   return nil
+end
+
+--- Get the raid name the player is in. 
 local function GetCurrentInstanceName()
     local name, instanceType = GetInstanceInfo()
-    if instanceType == "raid" or instanceType == "party" or instanceType == "scenario" then
+    --if instanceType == "raid" or instanceType == "party" or instanceType == "scenario" then
+	if instanceType == "raid" then
         return name
     end
     return nil
@@ -89,7 +99,7 @@ local function EnsureDB()
     end
 end
 
-local function RecordLoot(itemLink, itemName, itemQuality, looterName, looterClass, raidName, bossName)
+local function RecordLoot(itemLink, itemName, itemQuality, looterName, looterClass, raidName, raidDifficulty, bossName)
     EnsureDB()
     local entry = {
         itemLink    = itemLink,
@@ -97,8 +107,9 @@ local function RecordLoot(itemLink, itemName, itemQuality, looterName, looterCla
         quality     = itemQuality,
         looter      = looterName,
         class       = looterClass,
-        raid        = raidName or "Unknown",
-        boss        = bossName or "Unknown",
+        raid        = raidName or "raid_unknown",
+		difficulty  = raidDifficulty or "difficulty_unknown",
+        boss        = bossName or "boss_unknown",
         timestamp   = Timestamp(),
         time        = time(),
     }
@@ -229,8 +240,8 @@ local function CreateMainFrame()
     headerFrame:SetPoint("TOPRIGHT", topBar, "BOTTOMRIGHT", 0, -4)
     headerFrame:SetHeight(HEADER_HEIGHT)
 
-    local headers = { "Time", "Item", "Looter", "Boss", "Raid" }
-    local widths  = { 80, 240, 120, 160, 140 }
+    local headers = { "Time", "Item", "Looter", "Boss", "Difficulty" }
+    local widths  = { 80, 240, 120, 160, 100, 80 }
     local xOff = 0
     for i, label in ipairs(headers) do
         local hdr = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -267,7 +278,7 @@ end
 local function GetRow(index)
     if rows[index] then return rows[index] end
 
-    local widths = { 80, 240, 120, 160, 140 }
+    local widths = { 80, 240, 120, 160, 140, 80 }
     local row = CreateFrame("Button", nil, ScrollChild)
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", ScrollChild, "TOPLEFT", 0, -((index - 1) * ROW_HEIGHT))
@@ -352,7 +363,9 @@ function ns.RefreshLootDisplay()
         row.cols[4]:SetText(e.boss or "")
 
         -- Raid
-        row.cols[5]:SetText(e.raid or "")
+        row.cols[5]:SetText(e.difficulty or "")
+		
+
 
         row.itemLink  = e.itemLink
         row.dataIndex = data.index
@@ -397,13 +410,14 @@ function ns.ShowExportWindow()
     end
 
     -- Build CSV
-    local lines = { "Date,Raid,Boss,Player,Item" }
+    local lines = { "Date,Raid,Difficulty,Boss,Player,Item" }
     for _, entry in ipairs(LootHoardDB.loot) do
         local cleanItem = entry.itemName or "Unknown"
         local dateOnly = entry.timestamp and entry.timestamp:match("^(%d+%-%d+%-%d+)") or ""
-        lines[#lines + 1] = string.format("%s,%s,%s,%s,%s",
+        lines[#lines + 1] = string.format("%s,%s,%s,%s,%s,%s",
             dateOnly,
             entry.raid or "",
+			entry.difficulty or "",
             entry.boss or "",
             entry.looter or "",
             cleanItem
@@ -582,6 +596,7 @@ local function ProcessItem(itemLink, playerName, className)
 
     local instanceName = GetCurrentInstanceName()
     if not instanceName then return end
+	local instanceDifficulty = GetCurrentInstanceDifficulty()
 
     -- Clean realm suffix
     playerName = playerName:match("^(.-)%-") or playerName
@@ -611,7 +626,7 @@ local function ProcessItem(itemLink, playerName, className)
 
                 local itemName = C_Item.GetItemInfo(itemLink) or itemLink:match("%[(.-)%]") or "Unknown"
                 local classToken = className or ResolveClass(playerName)
-                RecordLoot(itemLink, itemName, q, playerName, classToken, instanceName, lastBossName)
+                RecordLoot(itemLink, itemName, q, playerName, classToken, instanceName, instanceDifficulty, lastBossName)
                 ns.RefreshLootDisplay()
                 print("|cff00ccff[LH]|r Tracked (delayed): " .. itemLink .. " -> " .. playerName)
             end
@@ -632,7 +647,7 @@ local function ProcessItem(itemLink, playerName, className)
 
     local itemName = C_Item.GetItemInfo(itemLink) or itemLink:match("%[(.-)%]") or "Unknown"
     local classToken = className or ResolveClass(playerName)
-    RecordLoot(itemLink, itemName, quality, playerName, classToken, instanceName, lastBossName)
+    RecordLoot(itemLink, itemName, q, playerName, classToken, instanceName, instanceDifficulty, lastBossName)
 
     print("|cff00ccff[LH]|r Tracked: " .. itemLink .. " -> " .. playerName)
     ns.RefreshLootDisplay()
