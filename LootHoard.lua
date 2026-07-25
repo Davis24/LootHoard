@@ -412,13 +412,13 @@ function ns.ShowExportWindow()
     -- Build CSV
     local lines = { "Date,Raid,Difficulty,Boss,Player,Item" }
     for _, entry in ipairs(LootHoardDB.loot) do
-        local cleanItem = entry.itemName or "Unknown"
+        local cleanItem = entry.itemName:gsub(",","") or "Unknown"
         local dateOnly = entry.timestamp and entry.timestamp:match("^(%d+%-%d+%-%d+)") or ""
         lines[#lines + 1] = string.format("%s,%s,%s,%s,%s,%s",
             dateOnly,
-            entry.raid or "",
+            entry.raid:gsub(",","") or "",
 			entry.difficulty or "",
-            entry.boss or "",
+            entry.boss:gsub(",","") or "",
             entry.looter or "",
             cleanItem
         )
